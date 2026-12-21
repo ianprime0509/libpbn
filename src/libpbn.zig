@@ -1,6 +1,7 @@
 const std = @import("std");
 const xml = @import("xml");
 const Allocator = std.mem.Allocator;
+const Io = std.Io;
 const assert = std.debug.assert;
 
 const Parse = @import("Parse.zig");
@@ -275,7 +276,7 @@ pub const PuzzleSet = struct {
         return puzzle_set;
     }
 
-    pub fn parseReader(gpa: Allocator, pbn_xml: *std.Io.Reader, diag: *Diagnostics) (ParseError || std.Io.Reader.Error)!PuzzleSet {
+    pub fn parseReader(gpa: Allocator, pbn_xml: *Io.Reader, diag: *Diagnostics) (ParseError || Io.Reader.Error)!PuzzleSet {
         var streaming_reader: xml.Reader.Streaming = .init(gpa, pbn_xml, .{
             // The PBN format does not use namespaces.
             .namespace_aware = false,
@@ -309,7 +310,7 @@ pub const PuzzleSet = struct {
         return ps;
     }
 
-    pub fn render(ps: PuzzleSet, gpa: Allocator, writer: *std.Io.Writer) (Allocator.Error || std.Io.Writer.Error)!void {
+    pub fn render(ps: PuzzleSet, gpa: Allocator, writer: *Io.Writer) (Allocator.Error || Io.Writer.Error)!void {
         var xml_writer: xml.Writer = .init(gpa, writer, .{
             .indent = "  ",
             .namespace_aware = false,
@@ -546,16 +547,15 @@ pub const StringIndex = enum(u32) {
     _,
 };
 
-pub fn main() !void {
-    var gpa_state: std.heap.DebugAllocator(.{}) = .{};
-    defer _ = gpa_state.deinit();
-    const gpa = gpa_state.allocator();
+pub fn main(init: std.process.Init) !void {
+    const gpa = init.gpa;
+    const arena = init.arena.allocator();
+    const io = init.io;
 
-    const args = try std.process.argsAlloc(gpa);
-    defer std.process.argsFree(gpa, args);
+    const args = try init.minimal.args.toSlice(arena);
     if (args.len != 2) return error.InvalidArgs; // usage: libpbn puzzle.pbn
 
-    const raw = try std.fs.cwd().readFileAlloc(gpa, args[1], 4 * 1024 * 1024);
+    const raw = try Io.Dir.cwd().readFileAlloc(io, args[1], gpa, .limited(4 * 1024 * 1024));
     defer gpa.free(raw);
     var diag: Diagnostics = .init(gpa);
     defer diag.deinit();
@@ -563,7 +563,7 @@ pub fn main() !void {
     defer ps.deinit();
 
     var stdout_buf: [1024]u8 = undefined;
-    var stdout_writer = std.fs.File.stdout().writer(&stdout_buf);
+    var stdout_writer = Io.File.stdout().writer(io, &stdout_buf);
     const stdout = &stdout_writer.interface;
     try ps.render(gpa, stdout);
     try stdout.flush();
@@ -714,7 +714,7 @@ fn testParseAndRender(input: []const u8, expected_output: []const u8) !void {
     defer ps.deinit();
     try std.testing.expectEqual(0, diag.errors.items.len);
 
-    var output: std.Io.Writer.Allocating = .init(gpa);
+    var output: Io.Writer.Allocating = .init(gpa);
     defer output.deinit();
     try ps.render(gpa, &output.writer);
     try std.testing.expectEqualStrings(expected_output, output.written());
