@@ -29,7 +29,7 @@ pub fn build(b: *std.Build) void {
     b.installArtifact(libpbn_exe);
 
     const libpbn_exe_run = b.addRunArtifact(libpbn_exe);
-    if (b.args) |args| libpbn_exe_run.addArgs(args);
+    libpbn_exe_run.addPassthruArgs();
     b.step("run", "Run").dependOn(&libpbn_exe_run.step);
 
     const docs_step = b.step("docs", "Build the documentation");

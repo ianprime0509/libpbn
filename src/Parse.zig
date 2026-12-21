@@ -247,7 +247,7 @@ fn readPuzzle(p: Parse) !?Puzzle {
     var colors_by_char: std.AutoArrayHashMapUnmanaged(u8, Color.Index) = .empty;
     for (colors.items, 0..) |color, i| {
         if (i >= max_colors) break;
-        const color_index: Color.Index = @enumFromInt(i);
+        const color_index: Color.Index = @fromBackingInt(@intCast(i));
         const color_name = p.ps.string(color.name);
         const by_name_gop = try colors_by_name.getOrPut(arena, color_name);
         if (by_name_gop.found_existing) {
@@ -415,7 +415,7 @@ fn addDefaultColors(p: Parse, colors: *std.ArrayListUnmanaged(Color)) !void {
 fn assignColorChars(colors: []Color) void {
     const alphabet = "ABCDEFGHIJKLMNOPQRSTUVWXYZ234567";
     comptime assert(alphabet.len == max_colors);
-    var assigned: std.StaticBitSet(alphabet.len) = .initFull();
+    var assigned: std.bit_set.Static(alphabet.len) = .full;
     for (colors) |*color| {
         if (color.desc.char == 0) {
             // If we run out of available colors from our 32-character alphabet,
@@ -445,13 +445,13 @@ fn sortColors(
     }
 
     if (background_index) |index| {
-        const new_index: usize = @intFromEnum(Color.Index.background);
+        const new_index: usize = @backingInt(Color.Index.background);
         if (default_index == new_index) default_index = index;
         std.mem.swap(Color, &colors[index], &colors[new_index]);
     } else return error.ColorUndefined;
 
     if (default_index) |index| {
-        const new_index: usize = @intFromEnum(Color.Index.default);
+        const new_index: usize = @backingInt(Color.Index.default);
         std.mem.swap(Color, &colors[index], &colors[new_index]);
     } else return error.ColorUndefined;
 }
@@ -682,7 +682,7 @@ fn processSolution(
     n_columns: usize,
     colors_by_char: std.AutoArrayHashMapUnmanaged(u8, Color.Index),
 ) !Solution {
-    const image_index: Cell.Index = @enumFromInt(p.ps.images.items.len);
+    const image_index: Cell.Index = @fromBackingInt(@intCast(p.ps.images.items.len));
     try p.ps.images.ensureUnusedCapacity(p.ps.gpa, n_rows * n_columns);
     if (solution.image.len != n_rows) return error.ImageMismatchedDimensions;
     for (solution.image) |row| {
@@ -711,10 +711,10 @@ fn processCell(
             bits = @intCast((@as(u33, 1) << @intCast(colors_by_char.count())) - 1);
         } else {
             const color = colors_by_char.get(c) orelse return error.ColorUndefined;
-            bits |= @as(u32, 1) << @intFromEnum(color);
+            bits |= @as(u32, 1) << @backingInt(color);
         }
     }
-    return @enumFromInt(bits);
+    return @fromBackingInt(@intCast(bits));
 }
 
 fn deriveClues(
@@ -737,7 +737,7 @@ fn deriveClues(
         var run_color: Color.Index = .background;
         var run_len: usize = 0;
         for (0..n_columns) |j| {
-            const color: Color.Index = @enumFromInt(@ctz(@intFromEnum(p.ps.images.items[@intFromEnum(image) + i * n_columns + j])));
+            const color: Color.Index = @fromBackingInt(@intCast(@ctz(@backingInt(p.ps.images.items[@backingInt(image) + i * n_columns + j]))));
             if (color == run_color) {
                 run_len += 1;
             } else {
@@ -770,7 +770,7 @@ fn deriveClues(
         var run_color: Color.Index = .background;
         var run_len: usize = 0;
         for (0..n_rows) |i| {
-            const color: Color.Index = @enumFromInt(@ctz(@intFromEnum(p.ps.images.items[@intFromEnum(image) + i * n_columns + j])));
+            const color: Color.Index = @fromBackingInt(@intCast(@ctz(@backingInt(p.ps.images.items[@backingInt(image) + i * n_columns + j]))));
             if (color == run_color) {
                 run_len += 1;
             } else {
@@ -880,7 +880,7 @@ fn AttributeIterator(comptime Name: type) type {
 }
 
 fn addElementString(p: Parse) !StringIndex {
-    const index: StringIndex = @enumFromInt(p.ps.strings.items.len);
+    const index: StringIndex = @fromBackingInt(@intCast(p.ps.strings.items.len));
     var aw: std.Io.Writer.Allocating = .fromArrayList(p.ps.gpa, &p.ps.strings);
     defer p.ps.strings = aw.toArrayList();
     p.readElementTextWrite(&aw.writer) catch |err| switch (err) {
