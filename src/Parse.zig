@@ -820,7 +820,7 @@ fn readChild(p: Parse, comptime Child: type) !?Child {
             .text => {
                 if (std.mem.indexOfNone(u8, p.reader.textRaw(), &std.ascii.whitespace)) |pos| {
                     var location = p.reader.location();
-                    location.update(p.reader.textRaw()[0..pos]);
+                    location.updateBytes(p.reader.textRaw()[0..pos]);
                     try p.diag.addError(.illegal_content, location);
                 }
             },
