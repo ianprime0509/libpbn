@@ -93,83 +93,83 @@ pub const PuzzleSet = struct {
     }
 
     pub fn source(ps: PuzzleSet, puzzle: Puzzle.Index) ?[:0]const u8 {
-        return ps.optionalString(ps.puzzles.items[@intFromEnum(puzzle)].source) orelse
+        return ps.optionalString(ps.puzzles.items[@backingInt(puzzle)].source) orelse
             ps.optionalString(ps.puzzles.items[0].source);
     }
 
     pub fn id(ps: PuzzleSet, puzzle: Puzzle.Index) ?[:0]const u8 {
-        return ps.optionalString(ps.puzzles.items[@intFromEnum(puzzle)].id);
+        return ps.optionalString(ps.puzzles.items[@backingInt(puzzle)].id);
     }
 
     pub fn title(ps: PuzzleSet, puzzle: Puzzle.Index) ?[:0]const u8 {
-        return ps.optionalString(ps.puzzles.items[@intFromEnum(puzzle)].title);
+        return ps.optionalString(ps.puzzles.items[@backingInt(puzzle)].title);
     }
 
     pub fn author(ps: PuzzleSet, puzzle: Puzzle.Index) ?[:0]const u8 {
-        return ps.optionalString(ps.puzzles.items[@intFromEnum(puzzle)].author) orelse
+        return ps.optionalString(ps.puzzles.items[@backingInt(puzzle)].author) orelse
             ps.optionalString(ps.puzzles.items[0].author);
     }
 
     pub fn authorId(ps: PuzzleSet, puzzle: Puzzle.Index) ?[:0]const u8 {
-        return ps.optionalString(ps.puzzles.items[@intFromEnum(puzzle)].author_id) orelse
+        return ps.optionalString(ps.puzzles.items[@backingInt(puzzle)].author_id) orelse
             ps.optionalString(ps.puzzles.items[0].author_id);
     }
 
     pub fn copyright(ps: PuzzleSet, puzzle: Puzzle.Index) ?[:0]const u8 {
-        return ps.optionalString(ps.puzzles.items[@intFromEnum(puzzle)].copyright) orelse
+        return ps.optionalString(ps.puzzles.items[@backingInt(puzzle)].copyright) orelse
             ps.optionalString(ps.puzzles.items[0].copyright);
     }
 
     pub fn description(ps: PuzzleSet, puzzle: Puzzle.Index) ?[:0]const u8 {
-        return ps.optionalString(ps.puzzles.items[@intFromEnum(puzzle)].description);
+        return ps.optionalString(ps.puzzles.items[@backingInt(puzzle)].description);
     }
 
     pub fn colorCount(ps: PuzzleSet, puzzle: Puzzle.Index) usize {
-        return ps.puzzles.items[@intFromEnum(puzzle)].colors.len;
+        return ps.puzzles.items[@backingInt(puzzle)].colors.len;
     }
 
     pub fn colorMask(ps: PuzzleSet, puzzle: Puzzle.Index) Cell {
-        return @enumFromInt((@as(u32, 1) << @intCast(ps.colorCount(puzzle))) - 1);
+        return @fromBackingInt(@intCast((@as(u32, 1) << @intCast(ps.colorCount(puzzle))) - 1));
     }
 
     pub fn color(ps: PuzzleSet, puzzle: Puzzle.Index, index: Color.Index) Color {
-        return ps.data(ps.puzzles.items[@intFromEnum(puzzle)].colors, index);
+        return ps.data(ps.puzzles.items[@backingInt(puzzle)].colors, index);
     }
 
     pub fn rowCount(ps: PuzzleSet, puzzle: Puzzle.Index) usize {
-        return ps.puzzles.items[@intFromEnum(puzzle)].row_clues.len;
+        return ps.puzzles.items[@backingInt(puzzle)].row_clues.len;
     }
 
     pub fn rowClueCount(ps: PuzzleSet, puzzle: Puzzle.Index, row: ClueLine.Index) usize {
-        const line = ps.data(ps.puzzles.items[@intFromEnum(puzzle)].row_clues, row);
+        const line = ps.data(ps.puzzles.items[@backingInt(puzzle)].row_clues, row);
         return line.clues.len;
     }
 
     pub fn rowClue(ps: PuzzleSet, puzzle: Puzzle.Index, row: ClueLine.Index, n: Clue.Index) Clue {
-        const line = ps.data(ps.puzzles.items[@intFromEnum(puzzle)].row_clues, row);
+        const line = ps.data(ps.puzzles.items[@backingInt(puzzle)].row_clues, row);
         return ps.data(line.clues, n);
     }
 
     pub fn columnCount(ps: PuzzleSet, puzzle: Puzzle.Index) usize {
-        return ps.puzzles.items[@intFromEnum(puzzle)].column_clues.len;
+        return ps.puzzles.items[@backingInt(puzzle)].column_clues.len;
     }
 
     pub fn columnClueCount(ps: PuzzleSet, puzzle: Puzzle.Index, column: ClueLine.Index) usize {
-        const line = ps.data(ps.puzzles.items[@intFromEnum(puzzle)].column_clues, column);
+        const line = ps.data(ps.puzzles.items[@backingInt(puzzle)].column_clues, column);
         return line.clues.len;
     }
 
     pub fn columnClue(ps: PuzzleSet, puzzle: Puzzle.Index, column: ClueLine.Index, n: Clue.Index) Clue {
-        const line = ps.data(ps.puzzles.items[@intFromEnum(puzzle)].column_clues, column);
+        const line = ps.data(ps.puzzles.items[@backingInt(puzzle)].column_clues, column);
         return ps.data(line.clues, n);
     }
 
     pub fn getOrAddSavedSolution(ps: *PuzzleSet, puzzle: Puzzle.Index) Allocator.Error!Solution.Index {
-        const p = &ps.puzzles.items[@intFromEnum(puzzle)];
+        const p = &ps.puzzles.items[@backingInt(puzzle)];
         if (p.saved_solutions.len == 0) {
             const n_rows = p.row_clues.len;
             const n_columns = p.column_clues.len;
-            const image_index: Cell.Index = @enumFromInt(ps.images.items.len);
+            const image_index: Cell.Index = @fromBackingInt(@intCast(ps.images.items.len));
             @memset(try ps.images.addManyAsSlice(ps.gpa, n_rows * n_columns), ps.colorMask(puzzle));
 
             const new_solutions_base: u32 = @intCast(ps.solutions.items.len);
@@ -180,11 +180,11 @@ pub const PuzzleSet = struct {
             });
             p.saved_solutions = .{ .base = new_solutions_base, .len = 1 };
         }
-        return @enumFromInt(0);
+        return @fromBackingInt(@intCast(0));
     }
 
     pub fn savedSolutionImage(ps: PuzzleSet, puzzle: Puzzle.Index, solution: Solution.Index) Image {
-        const p = &ps.puzzles.items[@intFromEnum(puzzle)];
+        const p = &ps.puzzles.items[@backingInt(puzzle)];
         return .{
             .puzzle = puzzle,
             .index = ps.data(p.saved_solutions, solution).image,
@@ -194,23 +194,23 @@ pub const PuzzleSet = struct {
     }
 
     pub fn imageGet(ps: PuzzleSet, image: Image, row: usize, column: usize) Cell {
-        return ps.images.items[@intFromEnum(image.cellIndex(row, column))];
+        return ps.images.items[@backingInt(image.cellIndex(row, column))];
     }
 
     pub fn imageSet(ps: *PuzzleSet, image: Image, row: usize, column: usize, cell: Cell) void {
-        ps.images.items[@intFromEnum(image.cellIndex(row, column))] = @enumFromInt(@intFromEnum(cell) & @intFromEnum(ps.colorMask(image.puzzle)));
+        ps.images.items[@backingInt(image.cellIndex(row, column))] = @fromBackingInt(@intCast(@backingInt(cell) & @backingInt(ps.colorMask(image.puzzle))));
     }
 
     pub fn imageClear(ps: *PuzzleSet, image: Image) void {
-        @memset(ps.images.items[@intFromEnum(image.index)..][0 .. image.rows * image.columns], ps.colorMask(image.puzzle));
+        @memset(ps.images.items[@backingInt(image.index)..][0 .. image.rows * image.columns], ps.colorMask(image.puzzle));
     }
 
     pub fn imageSolved(ps: PuzzleSet, image: Image) bool {
         for (0..image.rows) |row| {
-            if (!ps.imageLineSolved(image, .row, @enumFromInt(row))) return false;
+            if (!ps.imageLineSolved(image, .row, @fromBackingInt(@intCast(row)))) return false;
         }
         for (0..image.columns) |column| {
-            if (!ps.imageLineSolved(image, .column, @enumFromInt(column))) return false;
+            if (!ps.imageLineSolved(image, .column, @fromBackingInt(@intCast(column)))) return false;
         }
         return true;
     }
@@ -218,7 +218,7 @@ pub const PuzzleSet = struct {
     const LineDirection = enum { row, column };
 
     fn imageLineSolved(ps: PuzzleSet, image: Image, dir: LineDirection, line: ClueLine.Index) bool {
-        const p = ps.puzzles.items[@intFromEnum(image.puzzle)];
+        const p = ps.puzzles.items[@backingInt(image.puzzle)];
         const clues, const cross_len = switch (dir) {
             .row => .{ ps.data(p.row_clues, line).clues, image.columns },
             .column => .{ ps.data(p.column_clues, line).clues, image.rows },
@@ -228,13 +228,13 @@ pub const PuzzleSet = struct {
         var run_len: usize = 0;
         var current_clue: usize = 0;
         for (0..cross_len) |n| {
-            const cell_index = imageLineIndex(image, dir, line, @enumFromInt(n));
-            const cell = ps.images.items[@intFromEnum(cell_index)];
+            const cell_index = imageLineIndex(image, dir, line, @fromBackingInt(@intCast(n)));
+            const cell = ps.images.items[@backingInt(cell_index)];
             const cell_color: Color.Index = if (cell.colorCount() == 1) cell.onlyColor() else .background;
             if (cell_color != run_color) {
                 if (run_color != .background) {
                     if (current_clue == clues.len) return false;
-                    const clue = ps.data(clues, @enumFromInt(current_clue));
+                    const clue = ps.data(clues, @fromBackingInt(@intCast(current_clue)));
                     if (clue.color != run_color or clue.count != run_len) return false;
                     current_clue += 1;
                 }
@@ -245,7 +245,7 @@ pub const PuzzleSet = struct {
         }
         if (run_len > 0 and run_color != .background) {
             if (current_clue == clues.len) return false;
-            const clue = ps.data(clues, @enumFromInt(current_clue));
+            const clue = ps.data(clues, @fromBackingInt(@intCast(current_clue)));
             if (clue.color != run_color or clue.count != run_len) return false;
             current_clue += 1;
         }
@@ -254,8 +254,8 @@ pub const PuzzleSet = struct {
 
     fn imageLineIndex(image: Image, dir: LineDirection, line: ClueLine.Index, n: Clue.Index) Cell.Index {
         return switch (dir) {
-            .row => image.cellIndex(@intFromEnum(line), @intFromEnum(n)),
-            .column => image.cellIndex(@intFromEnum(n), @intFromEnum(line)),
+            .row => image.cellIndex(@backingInt(line), @backingInt(n)),
+            .column => image.cellIndex(@backingInt(n), @backingInt(line)),
         };
     }
 
@@ -325,7 +325,7 @@ pub const PuzzleSet = struct {
     }
 
     pub fn data(ps: PuzzleSet, slice: anytype, index: @TypeOf(slice).Index) @TypeOf(slice).Data {
-        return ps.dataSlice(slice)[@intFromEnum(index)];
+        return ps.dataSlice(slice)[@backingInt(index)];
     }
 
     pub fn dataSlice(ps: PuzzleSet, slice: anytype) []@TypeOf(slice).Data {
@@ -357,7 +357,7 @@ pub const PuzzleSet = struct {
     }
 
     pub fn string(ps: PuzzleSet, s: StringIndex) [:0]const u8 {
-        const ptr: [*:0]const u8 = @ptrCast(ps.strings.items[@intFromEnum(s)..].ptr);
+        const ptr: [*:0]const u8 = @ptrCast(ps.strings.items[@backingInt(s)..].ptr);
         return std.mem.span(ptr);
     }
 
@@ -367,7 +367,7 @@ pub const PuzzleSet = struct {
     }
 
     pub fn addString(ps: *PuzzleSet, s: []const u8) !StringIndex {
-        const index: StringIndex = @enumFromInt(ps.strings.items.len);
+        const index: StringIndex = @fromBackingInt(@intCast(ps.strings.items.len));
         try ps.strings.ensureUnusedCapacity(ps.gpa, s.len + 1);
         ps.strings.appendSliceAssumeCapacity(s);
         ps.strings.appendAssumeCapacity(0);
@@ -475,7 +475,7 @@ pub const Image = struct {
 
     pub fn cellIndex(image: Image, row: usize, column: usize) Cell.Index {
         assert(row < image.rows and column < image.columns);
-        return @enumFromInt(@intFromEnum(image.index) + image.columns * row + column);
+        return @fromBackingInt(@intCast(@backingInt(image.index) + image.columns * row + column));
     }
 };
 
@@ -487,15 +487,15 @@ pub const Cell = enum(u32) {
     pub const List = std.ArrayList(Cell);
 
     pub fn only(color: Color.Index) Cell {
-        return @enumFromInt(@as(u32, 1) << @intFromEnum(color));
+        return @fromBackingInt(@intCast(@as(u32, 1) << @backingInt(color)));
     }
 
     pub fn colorCount(cell: Cell) u6 {
-        return @popCount(@intFromEnum(cell));
+        return @popCount(@backingInt(cell));
     }
 
     pub fn iterator(cell: Cell) Iterator {
-        return .{ .remaining = @intFromEnum(cell) };
+        return .{ .remaining = @backingInt(cell) };
     }
 
     pub fn onlyColor(cell: Cell) Color.Index {
@@ -517,7 +517,7 @@ pub const Cell = enum(u32) {
             // out the trailing 1 which we're considering in this iteration.
             iter.remaining >>= @intCast(trailing_zeros);
             iter.remaining >>= 1;
-            return @enumFromInt(trailing_zeros);
+            return @fromBackingInt(@intCast(trailing_zeros));
         }
     };
 };

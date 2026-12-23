@@ -33,7 +33,7 @@ pub fn render(r: Render) xml.Writer.WriteError!void {
     try r.renderStringElement("authorid", r.ps.puzzles.items[0].author_id);
     try r.renderStringElement("copyright", r.ps.puzzles.items[0].copyright);
     for (1..r.ps.puzzles.items.len) |i| {
-        try r.renderPuzzle(@enumFromInt(i));
+        try r.renderPuzzle(@fromBackingInt(@intCast(i)));
     }
     try r.renderNotes(r.ps.puzzles.items[0].notes);
     try r.writer.elementEnd();
@@ -41,10 +41,10 @@ pub fn render(r: Render) xml.Writer.WriteError!void {
 }
 
 fn renderPuzzle(r: Render, puzzle: Puzzle.Index) !void {
-    const colors = r.ps.puzzles.items[@intFromEnum(puzzle)].colors;
-    const row_clues = r.ps.puzzles.items[@intFromEnum(puzzle)].row_clues;
+    const colors = r.ps.puzzles.items[@backingInt(puzzle)].colors;
+    const row_clues = r.ps.puzzles.items[@backingInt(puzzle)].row_clues;
     const n_rows = row_clues.len;
-    const column_clues = r.ps.puzzles.items[@intFromEnum(puzzle)].column_clues;
+    const column_clues = r.ps.puzzles.items[@backingInt(puzzle)].column_clues;
     const n_columns = column_clues.len;
 
     try r.writer.elementStart("puzzle");
@@ -58,26 +58,26 @@ fn renderPuzzle(r: Render, puzzle: Puzzle.Index) !void {
     if (!std.mem.eql(u8, background_color_name, "white")) {
         try r.writer.attribute("backgroundcolor", background_color_name);
     }
-    try r.renderStringElement("source", r.ps.puzzles.items[@intFromEnum(puzzle)].source);
-    try r.renderStringElement("id", r.ps.puzzles.items[@intFromEnum(puzzle)].id);
-    try r.renderStringElement("title", r.ps.puzzles.items[@intFromEnum(puzzle)].title);
-    try r.renderStringElement("author", r.ps.puzzles.items[@intFromEnum(puzzle)].author);
-    try r.renderStringElement("authorid", r.ps.puzzles.items[@intFromEnum(puzzle)].author_id);
-    try r.renderStringElement("copyright", r.ps.puzzles.items[@intFromEnum(puzzle)].copyright);
-    try r.renderStringElement("description", r.ps.puzzles.items[@intFromEnum(puzzle)].description);
+    try r.renderStringElement("source", r.ps.puzzles.items[@backingInt(puzzle)].source);
+    try r.renderStringElement("id", r.ps.puzzles.items[@backingInt(puzzle)].id);
+    try r.renderStringElement("title", r.ps.puzzles.items[@backingInt(puzzle)].title);
+    try r.renderStringElement("author", r.ps.puzzles.items[@backingInt(puzzle)].author);
+    try r.renderStringElement("authorid", r.ps.puzzles.items[@backingInt(puzzle)].author_id);
+    try r.renderStringElement("copyright", r.ps.puzzles.items[@backingInt(puzzle)].copyright);
+    try r.renderStringElement("description", r.ps.puzzles.items[@backingInt(puzzle)].description);
     try r.renderColors(colors);
     try r.renderClues(row_clues, .rows, colors);
     try r.renderClues(column_clues, .columns, colors);
-    try r.renderSolutions(r.ps.puzzles.items[@intFromEnum(puzzle)].goals, .goal, n_rows, n_columns, colors);
-    try r.renderSolutions(r.ps.puzzles.items[@intFromEnum(puzzle)].solved_solutions, .solution, n_rows, n_columns, colors);
-    try r.renderSolutions(r.ps.puzzles.items[@intFromEnum(puzzle)].saved_solutions, .saved, n_rows, n_columns, colors);
-    try r.renderNotes(r.ps.puzzles.items[@intFromEnum(puzzle)].notes);
+    try r.renderSolutions(r.ps.puzzles.items[@backingInt(puzzle)].goals, .goal, n_rows, n_columns, colors);
+    try r.renderSolutions(r.ps.puzzles.items[@backingInt(puzzle)].solved_solutions, .solution, n_rows, n_columns, colors);
+    try r.renderSolutions(r.ps.puzzles.items[@backingInt(puzzle)].saved_solutions, .saved, n_rows, n_columns, colors);
+    try r.renderNotes(r.ps.puzzles.items[@backingInt(puzzle)].notes);
     try r.writer.elementEnd();
 }
 
 fn renderColors(r: Render, colors: DataSlice(Color)) !void {
     for (0..colors.len) |i| {
-        const color = r.ps.data(colors, @enumFromInt(i));
+        const color = r.ps.data(colors, @fromBackingInt(@intCast(i)));
         try r.writer.elementStart("color");
         try r.writer.attribute("name", r.ps.string(color.name));
         try r.writer.attribute("char", &.{color.desc.char});
@@ -97,10 +97,10 @@ fn renderClues(
     try r.writer.elementStart("clues");
     try r.writer.attribute("type", @tagName(clues_type));
     for (0..clues.len) |i| {
-        const line = r.ps.data(clues, @enumFromInt(i));
+        const line = r.ps.data(clues, @fromBackingInt(@intCast(i)));
         try r.writer.elementStart("line");
         for (0..line.clues.len) |j| {
-            const clue = r.ps.data(line.clues, @enumFromInt(j));
+            const clue = r.ps.data(line.clues, @fromBackingInt(@intCast(j)));
             try r.writer.elementStart("count");
             if (clue.color != .default) {
                 const color = r.ps.data(colors, clue.color);
@@ -125,7 +125,7 @@ fn renderSolutions(
     colors: DataSlice(Color),
 ) !void {
     for (0..solutions.len) |i| {
-        const solution = r.ps.data(solutions, @enumFromInt(i));
+        const solution = r.ps.data(solutions, @fromBackingInt(@intCast(i)));
         try r.writer.elementStart("solution");
         if (solutions_type != .goal) try r.writer.attribute("type", @tagName(solutions_type));
         const id = r.ps.string(solution.id);
@@ -146,8 +146,8 @@ fn renderImage(
     try r.writer.elementStart("image");
     for (0..n_rows) |i| {
         try r.writer.text("\n|");
-        for (r.ps.images.items[@intFromEnum(image) + i * n_columns ..][0..n_columns]) |cell| {
-            var color_set: std.bit_set.IntegerBitSet(32) = .{ .mask = @intFromEnum(cell) };
+        for (r.ps.images.items[@backingInt(image) + i * n_columns ..][0..n_columns]) |cell| {
+            var color_set: std.bit_set.IntegerBitSet(32) = .{ .mask = @backingInt(cell) };
             const n_set = color_set.count();
             if (n_set == colors.len) {
                 try r.writer.text("?");
@@ -156,7 +156,7 @@ fn renderImage(
             if (n_set != 1) try r.writer.text("[");
             var color_iter = color_set.iterator(.{});
             while (color_iter.next()) |color_index| {
-                const color = r.ps.data(colors, @enumFromInt(color_index));
+                const color = r.ps.data(colors, @fromBackingInt(@intCast(color_index)));
                 try r.writer.text(&.{color.desc.char});
             }
             if (n_set != 1) try r.writer.text("]");
@@ -171,7 +171,7 @@ fn renderNotes(r: Render, notes: DataSlice(Note)) !void {
     if (notes.len == 0) return;
     try r.writer.elementStart("notes");
     for (0..notes.len) |i| {
-        try r.renderStringElement("note", r.ps.data(notes, @enumFromInt(i)).text);
+        try r.renderStringElement("note", r.ps.data(notes, @fromBackingInt(@intCast(i))).text);
     }
     try r.writer.elementEnd();
 }
