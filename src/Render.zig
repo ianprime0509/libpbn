@@ -168,12 +168,9 @@ fn renderImage(
 }
 
 fn renderNotes(r: Render, notes: DataSlice(Note)) !void {
-    if (notes.len == 0) return;
-    try r.writer.elementStart("notes");
     for (0..notes.len) |i| {
         try r.renderStringElement("note", r.ps.data(notes, @fromBackingInt(@intCast(i))).text);
     }
-    try r.writer.elementEnd();
 }
 
 fn renderStringElement(r: Render, name: []const u8, text: StringIndex) !void {
