@@ -791,24 +791,47 @@ fn deriveClues(
 ) !void {
     // We have already validated that the image is a proper goal image, so that
     // each cell has exactly one bit set.
-    var line: Clue.List = .empty;
-    defer line.deinit(p.ps.gpa);
+    var scratch_line: Clue.List = .empty;
+    defer scratch_line.deinit(p.ps.gpa);
+    try p.deriveCluesDirection(row_clues, n_rows, n_columns, image, .rows, &scratch_line);
+    try p.deriveCluesDirection(column_clues, n_rows, n_columns, image, .columns, &scratch_line);
+}
 
-    try row_clues.ensureTotalCapacityPrecise(p.ps.gpa, n_rows);
-    for (0..n_rows) |i| {
-        line.clearRetainingCapacity();
+fn deriveCluesDirection(
+    p: Parse,
+    clues: *ClueLine.List,
+    n_rows: usize,
+    n_columns: usize,
+    image: Cell.Index,
+    direction: enum { rows, columns },
+    scratch_line: *Clue.List,
+) !void {
+    const n_cross_axis, const n_run_axis = switch (direction) {
+        .rows => .{ n_rows, n_columns },
+        .columns => .{ n_columns, n_rows },
+    };
+
+    try clues.ensureTotalCapacityPrecise(p.ps.gpa, n_cross_axis);
+    for (0..n_cross_axis) |i_cross| {
+        scratch_line.clearRetainingCapacity();
 
         var run_color: Color.Index = .background;
-        var run_len: usize = 0;
-        for (0..n_columns) |j| {
+        var run_len: u27 = 0;
+        for (0..n_run_axis) |i_run| {
+            const i, const j = switch (direction) {
+                .rows => .{ i_cross, i_run },
+                .columns => .{ i_run, i_cross },
+            };
+            // Goal images are validated to have determinate solutions, so this
+            // is safe: exactly one bit is set in the cell.
             const color: Color.Index = @fromBackingInt(@intCast(@ctz(@backingInt(p.ps.images.items[@backingInt(image) + i * n_columns + j]))));
             if (color == run_color) {
                 run_len += 1;
             } else {
                 if (run_color != .background) {
-                    try line.append(p.ps.gpa, .{
+                    try scratch_line.append(p.ps.gpa, .{
                         .color = run_color,
-                        .count = @fromBackingInt(@intCast(run_len)),
+                        .count = @fromBackingInt(run_len),
                     });
                 }
                 run_color = color;
@@ -816,47 +839,14 @@ fn deriveClues(
             }
         }
         if (run_color != .background) {
-            try line.append(p.ps.gpa, .{
+            try scratch_line.append(p.ps.gpa, .{
                 .color = run_color,
-                .count = @fromBackingInt(@intCast(run_len)),
+                .count = @fromBackingInt(run_len),
             });
         }
 
-        row_clues.appendAssumeCapacity(.{
-            .clues = try p.ps.addDataSlice(Clue, line.items),
-        });
-    }
-
-    try column_clues.ensureTotalCapacityPrecise(p.ps.gpa, n_columns);
-    for (0..n_columns) |j| {
-        line.clearRetainingCapacity();
-
-        var run_color: Color.Index = .background;
-        var run_len: usize = 0;
-        for (0..n_rows) |i| {
-            const color: Color.Index = @fromBackingInt(@intCast(@ctz(@backingInt(p.ps.images.items[@backingInt(image) + i * n_columns + j]))));
-            if (color == run_color) {
-                run_len += 1;
-            } else {
-                if (run_color != .background) {
-                    try line.append(p.ps.gpa, .{
-                        .color = run_color,
-                        .count = @fromBackingInt(@intCast(run_len)),
-                    });
-                }
-                run_color = color;
-                run_len = 1;
-            }
-        }
-        if (run_color != .background) {
-            try line.append(p.ps.gpa, .{
-                .color = run_color,
-                .count = @fromBackingInt(@intCast(run_len)),
-            });
-        }
-
-        column_clues.appendAssumeCapacity(.{
-            .clues = try p.ps.addDataSlice(Clue, line.items),
+        clues.appendAssumeCapacity(.{
+            .clues = try p.ps.addDataSlice(Clue, scratch_line.items),
         });
     }
 }
