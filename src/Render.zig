@@ -107,7 +107,7 @@ fn renderClues(
                 try r.writer.attribute("color", r.ps.string(color.name));
             }
             var buf: [32]u8 = undefined;
-            const count = std.fmt.bufPrint(&buf, "{}", .{clue.count}) catch unreachable;
+            const count = std.fmt.bufPrint(&buf, "{}", .{@backingInt(clue.count)}) catch unreachable;
             try r.writer.text(count);
             try r.writer.elementEnd();
         }

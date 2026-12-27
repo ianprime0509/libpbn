@@ -534,12 +534,14 @@ fn readClue(p: Parse, arena: Allocator, default_color_name: []const u8) !ParsedC
 
     const location = p.reader.location();
     const value = try p.readElementTextAlloc(arena);
-    const count = std.fmt.parseInt(u27, value, 10) catch 0;
-    if (count == 0) try p.diag.addError(.clue_invalid_count, location);
+    const count = std.fmt.parseInt(u27, value, 10) catch count: {
+        try p.diag.addError(.clue_invalid_count, location);
+        break :count 0;
+    };
 
     return .{
         .color_name = color_name,
-        .count = count,
+        .count = @fromBackingInt(count),
     };
 }
 
@@ -570,7 +572,7 @@ fn processClues(
 
 const ParsedClue = struct {
     color_name: []const u8,
-    count: u27,
+    count: Clue.Count,
 };
 
 fn readSolution(p: Parse, arena: Allocator) !?ParsedSolution {
@@ -744,7 +746,7 @@ fn deriveClues(
                 if (run_color != .background) {
                     try line.append(p.ps.gpa, .{
                         .color = run_color,
-                        .count = @intCast(run_len),
+                        .count = @fromBackingInt(@intCast(run_len)),
                     });
                 }
                 run_color = color;
@@ -754,7 +756,7 @@ fn deriveClues(
         if (run_color != .background) {
             try line.append(p.ps.gpa, .{
                 .color = run_color,
-                .count = @intCast(run_len),
+                .count = @fromBackingInt(@intCast(run_len)),
             });
         }
 
@@ -777,7 +779,7 @@ fn deriveClues(
                 if (run_color != .background) {
                     try line.append(p.ps.gpa, .{
                         .color = run_color,
-                        .count = @intCast(run_len),
+                        .count = @fromBackingInt(@intCast(run_len)),
                     });
                 }
                 run_color = color;
@@ -787,7 +789,7 @@ fn deriveClues(
         if (run_color != .background) {
             try line.append(p.ps.gpa, .{
                 .color = run_color,
-                .count = @intCast(run_len),
+                .count = @fromBackingInt(@intCast(run_len)),
             });
         }
 

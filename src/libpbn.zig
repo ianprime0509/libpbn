@@ -235,7 +235,7 @@ pub const PuzzleSet = struct {
                 if (run_color != .background) {
                     if (current_clue == clues.len) return false;
                     const clue = ps.data(clues, @fromBackingInt(@intCast(current_clue)));
-                    if (clue.color != run_color or clue.count != run_len) return false;
+                    if (!clue.matches(run_color, run_len)) return false;
                     current_clue += 1;
                 }
                 run_color = cell_color;
@@ -246,7 +246,7 @@ pub const PuzzleSet = struct {
         if (run_len > 0 and run_color != .background) {
             if (current_clue == clues.len) return false;
             const clue = ps.data(clues, @fromBackingInt(@intCast(current_clue)));
-            if (clue.color != run_color or clue.count != run_len) return false;
+            if (!clue.matches(run_color, run_len)) return false;
             current_clue += 1;
         }
         return current_clue == clues.len;
@@ -439,16 +439,25 @@ pub const ClueLine = struct {
 
 pub const Clue = packed struct(u32) {
     color: Color.Index,
-    count: u27,
+    count: Count,
 
     pub const Type = enum {
         rows,
         columns,
     };
 
+    pub const Count = enum(u27) {
+        unknown = 0,
+        _,
+    };
+
     pub const Index = enum(u32) { _ };
 
     pub const List = std.ArrayList(Clue);
+
+    fn matches(clue: Clue, color: Color.Index, count: usize) bool {
+        return color == clue.color and (clue.count == .unknown or @backingInt(clue.count) == count);
+    }
 };
 
 pub const Solution = struct {
