@@ -706,6 +706,149 @@ test "parse and render - simple puzzle with no explicit clues" {
     );
 }
 
+test "PuzzleSet.imageSolved" {
+    const gpa = std.testing.allocator;
+
+    var diag: Diagnostics = .init(gpa);
+    defer diag.deinit();
+    var ps = PuzzleSet.parse(
+        gpa,
+        \\<puzzleset>
+        \\  <title>Test puzzle set</title>
+        \\  <author>Ian Johnson</author>
+        \\  <copyright>Public domain</copyright>
+        \\  <puzzle>
+        \\    <title>imageSolved test puzzle</title>
+        \\    <color name="red" char="R">FF0000</color>
+        \\    <clues type="rows">
+        \\      <line>
+        \\        <count>1</count>
+        \\        <count color="red">1</count>
+        \\      </line>
+        \\      <line>
+        \\        <count>1</count>
+        \\      </line>
+        \\      <line>
+        \\        <count color="red">2</count>
+        \\      </line>
+        \\      <line></line>
+        \\    </clues>
+        \\    <clues type="columns">
+        \\      <line>
+        \\        <count>1</count>
+        \\        <count color="red">1</count>
+        \\      </line>
+        \\      <line>
+        \\        <count>1</count>
+        \\        <count color="red">1</count>
+        \\      </line>
+        \\      <line>
+        \\        <count color="red">1</count>
+        \\      </line>
+        \\    </clues>
+        \\  </puzzle>
+        \\</puzzleset>
+    ,
+        &diag,
+    ) catch |err| switch (err) {
+        error.InvalidPbn => {
+            for (diag.errors.items) |e| {
+                std.debug.print("unexpected error: {}\n", .{e});
+            }
+            return error.InvalidPbn;
+        },
+        else => |other| return other,
+    };
+    defer ps.deinit();
+    try std.testing.expectEqual(0, diag.errors.items.len);
+
+    const puzzle: Puzzle.Index = @fromBackingInt(1);
+    const solution = try ps.getOrAddSavedSolution(puzzle);
+    const image = ps.savedSolutionImage(puzzle, solution);
+
+    var red: ?Color.Index = null;
+    for (0..ps.colorCount(puzzle)) |i| {
+        const color = ps.color(puzzle, @fromBackingInt(@intCast(i)));
+        if (std.mem.eql(u8, ps.string(color.name), "red")) {
+            red = @fromBackingInt(@intCast(i));
+        }
+    }
+    const red_index = red orelse return error.TestUnexpectedResult;
+
+    const background: Cell = Cell.only(.background);
+    const black: Cell = Cell.only(.default);
+    const red_cell: Cell = Cell.only(red_index);
+    const ambiguous: Cell = @fromBackingInt((@as(u32, 1) << @backingInt(Color.Index.default)) | (@as(u32, 1) << @backingInt(red_index)));
+
+    const Case = struct {
+        name: []const u8,
+        cells: []const Cell,
+        expected: bool,
+    };
+    const cases = [_]Case{
+        .{
+            .name = "solved",
+            .cells = &.{ black, background, red_cell, background, black, background, red_cell, red_cell, background, background, background, background },
+            .expected = true,
+        },
+        .{
+            .name = "missing black in row 0",
+            .cells = &.{ background, background, red_cell, background, black, background, red_cell, red_cell, background, background, background, background },
+            .expected = false,
+        },
+        .{
+            .name = "extra black in row 0",
+            .cells = &.{ black, black, red_cell, background, black, background, red_cell, red_cell, background, background, background, background },
+            .expected = false,
+        },
+        .{
+            .name = "black moved to another column in row 1",
+            .cells = &.{ black, background, red_cell, black, background, background, red_cell, red_cell, background, background, background, background },
+            .expected = false,
+        },
+        .{
+            .name = "wrong color in row 2",
+            .cells = &.{ black, background, red_cell, background, black, background, black, red_cell, background, background, background, background },
+            .expected = false,
+        },
+        .{
+            .name = "split red run in row 2",
+            .cells = &.{ black, background, red_cell, background, black, background, red_cell, background, red_cell, background, background, background },
+            .expected = false,
+        },
+        .{
+            .name = "ambiguous cell in row 1",
+            .cells = &.{ black, background, red_cell, background, ambiguous, background, red_cell, red_cell, background, background, background, background },
+            .expected = false,
+        },
+        .{
+            .name = "all background",
+            .cells = &.{ background, background, background, background, background, background, background, background, background, background, background, background },
+            .expected = false,
+        },
+        .{
+            .name = "filled cell in clue-less row 3",
+            .cells = &.{ black, background, red_cell, background, black, background, red_cell, red_cell, background, black, background, background },
+            .expected = false,
+        },
+    };
+    for (cases) |case| {
+        setImage(&ps, image, case.cells);
+        const solved = ps.imageSolved(image);
+        if (solved != case.expected) {
+            std.debug.print("imageSolved({s}) = {}, expected {}\n", .{ case.name, solved, case.expected });
+            return error.TestUnexpectedResult;
+        }
+    }
+}
+
+fn setImage(ps: *PuzzleSet, image: Image, cells: []const Cell) void {
+    assert(cells.len == image.rows * image.columns);
+    for (cells, 0..) |cell, i| {
+        ps.imageSet(image, i / image.columns, i % image.columns, cell);
+    }
+}
+
 fn testParseAndRender(input: []const u8, expected_output: []const u8) !void {
     const gpa = std.testing.allocator;
 
