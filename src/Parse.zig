@@ -230,8 +230,36 @@ fn readPuzzle(p: Parse) !?Puzzle {
         }
     }
 
-    try p.addDefaultColors(&colors);
-    assignColorChars(colors.items);
+    var colors_by_name: std.StringArrayHashMapUnmanaged(Color.Index) = .empty;
+    var colors_by_char: std.AutoArrayHashMapUnmanaged(u8, Color.Index) = .empty;
+    for (colors.items) |color| {
+        const color_name = p.ps.string(color.name);
+        const by_name_gop = try colors_by_name.getOrPut(arena, color_name);
+        if (by_name_gop.found_existing) {
+            try p.diag.addError(.color_duplicate_name, location);
+        } else {
+            by_name_gop.key_ptr.* = try arena.dupe(u8, color_name);
+            // The value (index) is left undefined until after we sort the colors.
+        }
+        if (color.desc.char != 0) {
+            const by_char_gop = try colors_by_char.getOrPut(arena, color.desc.char);
+            if (by_char_gop.found_existing) {
+                try p.diag.addError(.color_duplicate_char, location);
+            }
+        }
+    }
+
+    try p.addDefaultColors(
+        arena,
+        &colors,
+        &colors_by_name,
+        &colors_by_char,
+        &parsed_clues.values,
+        parsed_solutions.items,
+        default_color_name,
+        background_color_name,
+    );
+    try assignColorChars(arena, colors.items, &colors_by_char);
     p.sortColors(colors.items, background_color_name, default_color_name) catch |err| switch (err) {
         error.ColorUndefined => {
             try p.diag.addError(.puzzle_color_undefined, location);
@@ -243,25 +271,12 @@ fn readPuzzle(p: Parse) !?Puzzle {
         return null;
     }
 
-    var colors_by_name: std.StringArrayHashMapUnmanaged(Color.Index) = .empty;
-    var colors_by_char: std.AutoArrayHashMapUnmanaged(u8, Color.Index) = .empty;
     for (colors.items, 0..) |color, i| {
         if (i >= max_colors) break;
         const color_index: Color.Index = @fromBackingInt(@intCast(i));
         const color_name = p.ps.string(color.name);
-        const by_name_gop = try colors_by_name.getOrPut(arena, color_name);
-        if (by_name_gop.found_existing) {
-            try p.diag.addError(.color_duplicate_name, location);
-        } else {
-            by_name_gop.key_ptr.* = try arena.dupe(u8, color_name);
-            by_name_gop.value_ptr.* = color_index;
-        }
-        const by_char_gop = try colors_by_char.getOrPut(arena, color.desc.char);
-        if (by_char_gop.found_existing) {
-            try p.diag.addError(.color_duplicate_char, location);
-        } else {
-            by_char_gop.value_ptr.* = color_index;
-        }
+        colors_by_name.putAssumeCapacity(color_name, color_index);
+        colors_by_char.putAssumeCapacity(color.desc.char, color_index);
     }
 
     p.processClues(parsed_clues.get(.rows), &row_clues, colors_by_name) catch |err| switch (err) {
@@ -376,18 +391,22 @@ fn readColor(p: Parse) !Color {
     };
 }
 
-fn addDefaultColors(p: Parse, colors: *std.ArrayListUnmanaged(Color)) !void {
-    var found_black = false;
-    var found_white = false;
-    for (colors.items) |color| {
-        const name = p.ps.string(color.name);
-        if (std.mem.eql(u8, name, "black")) {
-            found_black = true;
-        } else if (std.mem.eql(u8, name, "white")) {
-            found_white = true;
-        }
-    }
-    if (!found_black) {
+fn addDefaultColors(
+    p: Parse,
+    arena: Allocator,
+    colors: *std.ArrayListUnmanaged(Color),
+    colors_by_name: *std.StringArrayHashMapUnmanaged(Color.Index),
+    colors_by_char: *std.AutoArrayHashMapUnmanaged(u8, Color.Index),
+    parsed_clues: []const []const []const ParsedClue,
+    parsed_solutions: []const ParsedSolution,
+    default_color_name: []const u8,
+    background_color_name: []const u8,
+) !void {
+    const needs_black = (!colors_by_name.contains("black") and usesColorName(parsed_clues, default_color_name, background_color_name, "black")) or
+        (!colors_by_char.contains('X') and usesColorChar(parsed_solutions, 'X'));
+    const needs_white = (!colors_by_name.contains("white") and usesColorName(parsed_clues, default_color_name, background_color_name, "white")) or
+        (!colors_by_char.contains('.') and usesColorChar(parsed_solutions, '.'));
+    if (needs_black) {
         try colors.append(p.ps.gpa, .{
             .name = try p.ps.addString("black"),
             .desc = .{
@@ -397,8 +416,10 @@ fn addDefaultColors(p: Parse, colors: *std.ArrayListUnmanaged(Color)) !void {
                 .b = 0,
             },
         });
+        try colors_by_name.put(arena, try arena.dupe(u8, "black"), undefined);
+        try colors_by_char.put(arena, 'X', undefined);
     }
-    if (!found_white) {
+    if (needs_white) {
         try colors.append(p.ps.gpa, .{
             .name = try p.ps.addString("white"),
             .desc = .{
@@ -408,11 +429,48 @@ fn addDefaultColors(p: Parse, colors: *std.ArrayListUnmanaged(Color)) !void {
                 .b = 255,
             },
         });
+        try colors_by_name.put(arena, try arena.dupe(u8, "white"), undefined);
+        try colors_by_char.put(arena, '.', undefined);
     }
 }
 
+fn usesColorName(
+    parsed_clues: []const []const []const ParsedClue,
+    default_color_name: []const u8,
+    background_color_name: []const u8,
+    color_name: []const u8,
+) bool {
+    if (std.mem.eql(u8, default_color_name, color_name)) return true;
+    if (std.mem.eql(u8, background_color_name, color_name)) return true;
+    for (parsed_clues) |clues| {
+        for (clues) |row| {
+            for (row) |clue| {
+                if (std.mem.eql(u8, clue.color_name, color_name)) return true;
+            }
+        }
+    }
+    return false;
+}
+
+fn usesColorChar(parsed_solutions: []const ParsedSolution, color_char: u8) bool {
+    for (parsed_solutions) |solution| {
+        for (solution.image) |row| {
+            for (row) |cell| {
+                for (cell) |option| {
+                    if (option == color_char) return true;
+                }
+            }
+        }
+    }
+    return false;
+}
+
 /// Assigns characters to any colors missing them (up to a maximum of 32).
-fn assignColorChars(colors: []Color) void {
+fn assignColorChars(
+    arena: Allocator,
+    colors: []Color,
+    colors_by_char: *std.AutoArrayHashMapUnmanaged(u8, Color.Index),
+) !void {
     const alphabet = "ABCDEFGHIJKLMNOPQRSTUVWXYZ234567";
     comptime assert(alphabet.len == max_colors);
     var assigned: std.bit_set.Static(alphabet.len) = .full;
@@ -421,8 +479,12 @@ fn assignColorChars(colors: []Color) void {
             // If we run out of available colors from our 32-character alphabet,
             // the puzzle will be deemed invalid regardless due to exceeding
             // the maximum color limit, so it doesn't matter.
-            const available = assigned.toggleFirstSet() orelse return;
-            color.desc.char = alphabet[available];
+            color.desc.char = while (assigned.toggleFirstSet()) |idx| {
+                const char = alphabet[idx];
+                if (!colors_by_char.contains(char)) break char;
+            } else return;
+            // The index will be assigned later, after sorting.
+            try colors_by_char.putNoClobber(arena, color.desc.char, undefined);
         }
     }
 }
